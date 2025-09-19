@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: blog-api-app
+    restart: unless-stopped
+    working_dir: /var/www/
+    volumes:
+      - ./:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - blog-api-network
+
+  webserver:
+    image: nginx:alpine
+    container_name: blog-api-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/conf.d/:/etc/nginx/conf.d/
+    networks:
+      - blog-api-network
+
+  db:
+    image: postgres:15
+    container_name: blog-api-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: blog_api
+      POSTGRES_USER: blog_user
+      POSTGRES_PASSWORD: blog_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    networks:
+      - blog-api-network
+
+  redis:
+    image: redis:alpine
+    container_name: blog-api-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - blog-api-network
+
+networks:
+  blog-api-network:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Blog Personnel</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .status {
+            font-weight: bold;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test de l'API Blog Personnel</h1>
+
+        <div class="test-section info">
+            <h3>ℹ️ Informations</h3>
+            <p>Cette page teste l'API Blog Personnel Laravel. Cliquez sur les boutons pour tester les différents endpoints.</p>
+            <p><strong>Serveur :</strong> <span id="server-status">Vérification...</span></p>
+        </div>
+
+        <div class="test-section">
+            <h3>🔐 Test d'Authentification</h3>
+            <button onclick="testRegister()">1. Inscription</button>
+            <button onclick="testLogin()">2. Connexion</button>
+            <button onclick="testLogout()">3. Déconnexion</button>
+            <div id="auth-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📝 Test des Articles</h3>
+            <button onclick="testCreateArticle()">Créer Article</button>
+            <button onclick="testListArticles()">Lister Articles</button>
+            <button onclick="testMyArticles()">Mes Articles</button>
+            <div id="article-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>💬 Test des Commentaires</h3>
+            <button onclick="testCreateComment()">Créer Commentaire</button>
+            <button onclick="testListComments()">Lister Commentaires</button>
+            <div id="comment-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>👥 Test des Amis</h3>
+            <button onclick="testListFriends()">Lister Amis</button>
+            <button onclick="testPendingFriends()">Invitations en Attente</button>
+            <div id="friend-results"></div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = null;
+        let currentUser = null;
+
+        // Vérifier le statut du serveur
+        async function checkServer() {
+            try {
+                const response = await fetch('/api/articles', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                document.getElementById('server-status').innerHTML = '✅ Serveur opérationnel';
+                document.getElementById('server-status').style.color = 'green';
+            } catch (error) {
+                document.getElementById('server-status').innerHTML = '❌ Serveur non accessible';
+                document.getElementById('server-status').style.color = 'red';
+            }
+        }
+
+        // Test d'inscription
+        async function testRegister() {
+            const userData = {
+                name: 'Test User ' + Date.now(),
+                username: 'testuser' + Date.now(),
+                email: 'test' + Date.now() + '@example.com',
+                password: 'password123',
+                phone: '+1234567890'
+            };
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(userData)
+                });
+
+                const result = await response.json();
+                displayResult('auth-results', response.status, result, 'success');
+
+                if (response.ok) {
+                    currentUser = result.user;
+                }
+            } catch (error) {
+                displayResult('auth-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de connexion
+        async function testLogin() {
+            const loginData = {
+                email: 'john@example.com',
+                otp: '1111'
+            };
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(loginData)
+                });
+
+                const result = await response.json();
+                displayResult('auth-results', response.status, result, 'success');
+
+                if (response.ok && result.token) {
+                    authToken = result.token;
+                    currentUser = result.user;
+                }
+            } catch (error) {
+                displayResult('auth-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de déconnexion
+        async function testLogout() {
+            if (!authToken) {
+                displayResult('auth-results', 0, { error: 'Aucun token disponible' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/logout', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('auth-results', response.status, result, 'success');
+
+                if (response.ok) {
+                    authToken = null;
+                    currentUser = null;
+                }
+            } catch (error) {
+                displayResult('auth-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de création d'article
+        async function testCreateArticle() {
+            if (!authToken) {
+                displayResult('article-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            const articleData = {
+                title: 'Article de test ' + Date.now(),
+                content: 'Contenu de test pour vérifier l\'API.',
+                visibility: 'public',
+                allow_comments: true
+            };
+
+            try {
+                const response = await fetch('/api/articles', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + authToken
+                    },
+                    body: JSON.stringify(articleData)
+                });
+
+                const result = await response.json();
+                displayResult('article-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('article-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de liste des articles
+        async function testListArticles() {
+            if (!authToken) {
+                displayResult('article-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/articles', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('article-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('article-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de mes articles
+        async function testMyArticles() {
+            if (!authToken) {
+                displayResult('article-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/articles/my', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('article-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('article-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de création de commentaire
+        async function testCreateComment() {
+            if (!authToken) {
+                displayResult('comment-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            const commentData = {
+                article_id: 1,
+                content: 'Commentaire de test ' + Date.now()
+            };
+
+            try {
+                const response = await fetch('/api/comments', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + authToken
+                    },
+                    body: JSON.stringify(commentData)
+                });
+
+                const result = await response.json();
+                displayResult('comment-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('comment-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de liste des commentaires
+        async function testListComments() {
+            if (!authToken) {
+                displayResult('comment-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/comments/my', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('comment-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('comment-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test de liste des amis
+        async function testListFriends() {
+            if (!authToken) {
+                displayResult('friend-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/friends', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('friend-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('friend-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Test des invitations en attente
+        async function testPendingFriends() {
+            if (!authToken) {
+                displayResult('friend-results', 0, { error: 'Authentification requise' }, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/friends/pending', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + authToken
+                    }
+                });
+
+                const result = await response.json();
+                displayResult('friend-results', response.status, result, 'success');
+            } catch (error) {
+                displayResult('friend-results', 0, { error: error.message }, 'error');
+            }
+        }
+
+        // Afficher les résultats
+        function displayResult(elementId, status, data, type) {
+            const element = document.getElementById(elementId);
+            const statusClass = status >= 200 && status < 300 ? 'success' : 'error';
+
+            element.innerHTML = `
+                <div class="test-section ${statusClass}">
+                    <div class="status">Code HTTP: ${status}</div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                </div>
+            `;
+        }
+
+        // Initialisation
+        checkServer();
+    </script>
+</body>
+</html>
